@@ -462,7 +462,6 @@ func TestReadCertificates(t *testing.T) {
 		assert.Empty(t, p.Warnings)
 		diag := nodeDiagnostics(t, p)
 		assert.Nil(t, diag.TLS.Certificate)
-		assert.Nil(t, diag.LDAP.ServerCertificate)
 		assert.Nil(t, diag.LDAP.ClientCertificate)
 		assert.Nil(t, diag.SAML.IdpCertificate)
 		assert.Nil(t, diag.SAML.SPCertificate)
@@ -473,10 +472,6 @@ func TestReadCertificates(t *testing.T) {
 		name := model.SupportPacketDiagnosticsFileName
 		files[name] = bytes.Replace(files[name], []byte("ldap:\n  status: disabled\nsaml:\n  status: disabled\n"), []byte(`ldap:
   status: fail
-  server_certificate:
-    common_name: dc01.corp.example.com
-    issuer: Example Corp Issuing CA 2
-    not_after: 2026-11-10T23:59:59Z
   client_certificate:
     error: 'failed to parse certificate "ldap-public.crt": x509: malformed certificate'
 saml:
@@ -498,7 +493,6 @@ tls:
 		assert.Empty(t, p.Warnings)
 		diag := nodeDiagnostics(t, p)
 		assert.Equal(t, &model.SupportPacketCertificate{CommonName: "chat.example.com", Issuer: "R11", NotAfter: time.Date(2026, time.November, 28, 9, 14, 2, 0, time.UTC)}, diag.TLS.Certificate)
-		assert.Equal(t, &model.SupportPacketCertificate{CommonName: "dc01.corp.example.com", Issuer: "Example Corp Issuing CA 2", NotAfter: time.Date(2026, time.November, 10, 23, 59, 59, 0, time.UTC)}, diag.LDAP.ServerCertificate)
 		assert.Equal(t, &model.SupportPacketCertificate{Error: `failed to parse certificate "ldap-public.crt": x509: malformed certificate`}, diag.LDAP.ClientCertificate)
 		assert.Equal(t, time.Date(2026, time.December, 9, 16, 41, 55, 0, time.UTC), diag.SAML.IdpCertificate.NotAfter)
 		assert.Nil(t, diag.SAML.SPCertificate)

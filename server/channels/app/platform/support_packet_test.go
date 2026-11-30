@@ -642,7 +642,7 @@ func TestGetSupportPacketDiagnostics(t *testing.T) {
 		ldapMock.On(
 			"RunSupportPacketTest",
 			mock.AnythingOfType("*request.Context"),
-		).Return(nil, nil, nil)
+		).Return(nil, nil)
 		originalLDAP := th.Service.ldapDiagnostic
 		t.Cleanup(func() {
 			th.Service.ldapDiagnostic = originalLDAP
@@ -666,7 +666,7 @@ func TestGetSupportPacketDiagnostics(t *testing.T) {
 		ldapMock.On(
 			"RunSupportPacketTest",
 			mock.AnythingOfType("*request.Context"),
-		).Return(nil, nil, nil)
+		).Return(nil, nil)
 		originalLDAP := th.Service.ldapDiagnostic
 		t.Cleanup(func() {
 			th.Service.ldapDiagnostic = originalLDAP
@@ -690,7 +690,7 @@ func TestGetSupportPacketDiagnostics(t *testing.T) {
 		ldapMock.On(
 			"RunSupportPacketTest",
 			mock.AnythingOfType("*request.Context"),
-		).Return(nil, nil, model.NewAppError("", "some error", nil, "", 0))
+		).Return(nil, model.NewAppError("", "some error", nil, "", 0))
 		originalLDAP := th.Service.ldapDiagnostic
 		t.Cleanup(func() {
 			th.Service.ldapDiagnostic = originalLDAP
@@ -1505,7 +1505,7 @@ func TestGetSupportPacketDiagnosticsSectionErrors(t *testing.T) {
 
 	t.Run("LDAP vendor info fails", func(t *testing.T) {
 		ldapMock := &emocks.LdapDiagnosticInterface{}
-		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).Return(nil, nil, nil)
+		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).Return(nil, nil)
 		ldapMock.On("GetVendorNameAndVendorVersion", mock.AnythingOfType("*request.Context")).Return("", "", errors.New("vendor down"))
 		originalLDAP := th.Service.ldapDiagnostic
 		t.Cleanup(func() {
@@ -1526,7 +1526,7 @@ func TestGetSupportPacketDiagnosticsSectionErrors(t *testing.T) {
 
 	t.Run("failed probe stays present and clean", func(t *testing.T) {
 		ldapMock := &emocks.LdapDiagnosticInterface{}
-		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).Return(nil, nil, model.NewAppError("", "bind failed", nil, "", 0))
+		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).Return(nil, model.NewAppError("", "bind failed", nil, "", 0))
 		originalLDAP := th.Service.ldapDiagnostic
 		t.Cleanup(func() {
 			th.Service.ldapDiagnostic = originalLDAP
@@ -1557,7 +1557,7 @@ func TestGetSupportPacketDiagnosticsSectionErrors(t *testing.T) {
 		ldapMock := &emocks.LdapDiagnosticInterface{}
 		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).
 			Run(func(mock.Arguments) { <-release }).
-			Return(nil, nil, model.NewAppError("", "released", nil, "", 0))
+			Return(nil, model.NewAppError("", "released", nil, "", 0))
 		setLDAP(t, ldapMock)
 
 		// Long enough for the local collection, which also uses the context for its database queries.
@@ -1602,12 +1602,12 @@ func TestGetSupportPacketDiagnosticsSectionErrors(t *testing.T) {
 		require.NoError(t, err)
 
 		ldapMock := &emocks.LdapDiagnosticInterface{}
-		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).Return(func(request.CTX) (*model.SupportPacketCertificate, *model.SupportPacketCertificate, *model.AppError) {
+		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).Return(func(request.CTX) (*model.SupportPacketCertificate, *model.AppError) {
 			close(ldapStarted)
 			if err := waitFor(fileStoreStarted); err != nil {
-				return nil, nil, model.NewAppError("", "timeout", nil, "", 0).Wrap(err)
+				return nil, model.NewAppError("", "timeout", nil, "", 0).Wrap(err)
 			}
-			return nil, nil, nil
+			return nil, nil
 		})
 		ldapMock.On("GetVendorNameAndVendorVersion", mock.AnythingOfType("*request.Context")).Return("OpenLDAP", "2.6", nil)
 		setLDAP(t, ldapMock)
@@ -1632,10 +1632,10 @@ func TestGetSupportPacketDiagnosticsCertificates(t *testing.T) {
 		return nodeDiagnostics
 	}
 
-	t.Run("LDAP certificates are reported when the probe fails, without failing its section", func(t *testing.T) {
+	t.Run("LDAP client certificate is reported when the probe fails, without failing its section", func(t *testing.T) {
 		ldapMock := emocks.NewLdapDiagnosticInterface(t)
 		ldapMock.On("RunSupportPacketTest", mock.AnythingOfType("*request.Context")).
-			Return(expiredCert, unreadableCert, model.NewAppError("", "certificate has expired", nil, "", 0))
+			Return(unreadableCert, model.NewAppError("", "certificate has expired", nil, "", 0))
 		originalLDAP := th.Service.ldapDiagnostic
 		th.Service.ldapDiagnostic = ldapMock
 		th.Service.UpdateConfig(func(cfg *model.Config) { cfg.LdapSettings.EnableSync = new(true) })
@@ -1649,15 +1649,14 @@ func TestGetSupportPacketDiagnosticsCertificates(t *testing.T) {
 		d := nodeDiagnostics.Diagnostics
 		assert.Equal(t, model.StatusFail, d.LDAP.Status)
 		assert.Equal(t, "certificate has expired", d.LDAP.Error)
-		assert.Equal(t, expiredCert, d.LDAP.ServerCertificate)
 		assert.Equal(t, unreadableCert, d.LDAP.ClientCertificate)
 		assert.NoError(t, nodeDiagnostics.Errors[model.SectionLDAPProbe])
 	})
 
-	t.Run("no LDAP certificates when LDAP is disabled", func(t *testing.T) {
+	t.Run("no LDAP client certificate when LDAP is disabled", func(t *testing.T) {
 		// The probe runs on its own goroutine, where a strict mock's failure would hang the collection.
 		ldapMock := &emocks.LdapDiagnosticInterface{}
-		ldapMock.On("RunSupportPacketTest", mock.Anything).Return(expiredCert, nil, nil).Maybe()
+		ldapMock.On("RunSupportPacketTest", mock.Anything).Return(expiredCert, nil).Maybe()
 		ldapMock.On("GetVendorNameAndVendorVersion", mock.Anything).Return("", "", nil).Maybe()
 		originalLDAP := th.Service.ldapDiagnostic
 		th.Service.ldapDiagnostic = ldapMock
@@ -1665,7 +1664,6 @@ func TestGetSupportPacketDiagnosticsCertificates(t *testing.T) {
 
 		d := getDiagnostics(t).Diagnostics
 		assert.Equal(t, model.StatusDisabled, d.LDAP.Status)
-		assert.Nil(t, d.LDAP.ServerCertificate)
 		assert.Nil(t, d.LDAP.ClientCertificate)
 		ldapMock.AssertNotCalled(t, "RunSupportPacketTest", mock.Anything)
 	})
